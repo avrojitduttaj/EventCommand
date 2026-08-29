@@ -1,0 +1,159 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String       @id @default(uuid())
+  email        String       @unique
+  name         String
+  role         String       // SUPER_ADMIN, EVENT_MANAGER, VOLUNTEER, JUDGE, PARTICIPANT
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  participants Participant[]
+  evaluations  Evaluation[]
+}
+
+model Event {
+  id              String          @id @default(uuid())
+  name            String
+  slug            String          @unique
+  description     String
+  startDate       DateTime
+  endDate         DateTime
+  maxParticipants Int
+  budgetAllocated Float           @default(0)
+  budgetSpent     Float           @default(0)
+  status          String          // DRAFT, REGISTRATION_OPEN, REGISTRATION_CLOSED, LIVE, COMPLETED, ARCHIVED
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  rooms           Room[]
+  sessions        Session[]
+  participants    Participant[]
+  tasks           Task[]
+  expenses        BudgetExpense[]
+  incidents       Incident[]
+  submissions     Submission[]
+  auditLogs       AuditLog[]
+}
+
+model Room {
+  id        String    @id @default(uuid())
+  eventId   String
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  capacity  Int
+  location  String
+  sessions  Session[]
+}
+
+model Session {
+  id                 String   @id @default(uuid())
+  eventId            String
+  event              Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  roomId             String
+  room               Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  title              String
+  speakerName        String
+  startTime          DateTime
+  endTime            DateTime
+  expectedAttendance Int
+}
+
+model Participant {
+  id            String   @id @default(uuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticketCode    String   @unique
+  qrToken       String   @unique
+  checkedIn     Boolean  @default(false)
+  checkedInAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  checkIn       CheckIn?
+}
+
+model CheckIn {
+  id            String      @id @default(uuid())
+  participantId String      @unique
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  scannedById   String
+  checkedInAt   DateTime    @default(now())
+}
+
+model Task {
+  id           String   @id @default(uuid())
+  eventId      String
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  title        String
+  assigneeName String
+  priority     String   // LOW, MEDIUM, HIGH, CRITICAL
+  status       String   // TODO, IN_PROGRESS, DONE
+  deadline     DateTime
+}
+
+model BudgetExpense {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category    String   // VENUE, FOOD, MARKETING, EQUIPMENT, PRIZES, STAFFING, TRANSPORTATION, MISC
+  plannedCost Float
+  actualCost  Float
+  vendor      String
+  status      String   // PLANNED, PAID, PENDING
+}
+
+model Incident {
+  id              String   @id @default(uuid())
+  eventId         String
+  event           Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  title           String
+  severity        String   // LOW, MEDIUM, HIGH, CRITICAL
+  category        String   // MEDICAL, SECURITY, FIRE, POWER, NETWORK, OVERCROWDING, EQUIPMENT, OTHER
+  status          String   // OPEN, INVESTIGATING, RESOLVED
+  resolutionNotes String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Submission {
+  id          String       @id @default(uuid())
+  eventId     String
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  teamName    String
+  projectUrl  String
+  repoUrl     String
+  totalScore  Float        @default(0)
+  evaluations Evaluation[]
+}
+
+model Evaluation {
+  id               String     @id @default(uuid())
+  submissionId     String
+  submission       Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  judgeId          String
+  judge            User       @relation(fields: [judgeId], references: [id], onDelete: Cascade)
+  innovationScore  Int
+  techScore        Int
+  uxScore          Int
+  impactScore      Int
+  feasibilityScore Int
+  notes            String     @default("")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  eventId    String?
+  event      Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  actorEmail String
+  action     String
+  details    String
+  timestamp  DateTime @default(now())
+}
